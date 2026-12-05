@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { AnandaMisService } from '../ananda-mis/ananda-mis.service';
 
 type CustomerPayload = {
   name?: string;
@@ -7,11 +8,18 @@ type CustomerPayload = {
   lastName?: string;
   mobile?: string;
   contactNo?: string;
+  alternateMobile?: string;
   address?: string;
   location?: string;
   status?: string;
   branch?: string;
   pincode?: string;
+  misCustomerId?: string;
+  leadNo?: string;
+  customerType?: string;
+  purpose?: string;
+  visitId?: number;
+  visitedAt?: string;
 
   enquiryDate?: string;
   vehicleModel?: string;
@@ -26,42 +34,85 @@ type CustomerPayload = {
 
 @Injectable()
 export class CustomerService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private anandaMisService: AnandaMisService,
+  ) {}
 
   async create(data: CustomerPayload) {
+    const misCustomerId = data.misCustomerId?.trim() || null;
+
+    if (misCustomerId) {
+      const existingByMis = await this.prisma.customer.findFirst({
+        where: { misCustomerId },
+      });
+      if (existingByMis) {
+        return this.update(existingByMis.id, data);
+      }
+    }
+
     const lastCustomer = await this.prisma.customer.findFirst({
       orderBy: { id: 'desc' }
     });
     
-    const nextId = lastCustomer ? lastCustomer.id + 1 : 1;
-    const custId = `CUST${nextId.toString().padStart(3, '0')}`;
+    let nextId = lastCustomer ? lastCustomer.id + 1 : 1;
+    let custId = `CUST${nextId.toString().padStart(3, '0')}`;
+    while (await this.prisma.customer.findFirst({ where: { custId }, select: { id: true } })) {
+      nextId++;
+      custId = `CUST${nextId.toString().padStart(3, '0')}`;
+    }
 
     const name = data.name || [data.firstName, data.lastName].filter(Boolean).join(' ').trim() || data.mobile || data.contactNo || 'Customer';
     const contactNo = data.mobile || data.contactNo || '';
 
-   return this.prisma.customer.create({
-  data: {
-    custId,
-    name,
-    contactNo,
-    address: data.address || '',
-    location: data.location || null,
-    pincode: data.pincode || null,
-    status: data.status || 'Walk in Customer',
-    branch: data.branch || undefined,
+    let created = await this.prisma.customer.create({
+      data: {
+        custId,
+        misCustomerId,
+        leadNo: data.leadNo?.trim() || null,
+        name,
+        contactNo,
+        alternateMobile: data.alternateMobile?.trim() || null,
+        address: data.address || '',
+        location: data.location || null,
+        pincode: data.pincode || null,
+        status: data.status || 'Walk in Customer',
+        customerType: data.customerType?.trim() || null,
+        purpose: data.purpose?.trim() || null,
+        visitId: data.visitId ?? null,
+        visitedAt: data.visitedAt?.trim() || null,
+        branch: data.branch || undefined,
 
-    // ✅ NEW FIELDS
-    enquiryDate: data.enquiryDate ? new Date(data.enquiryDate) : undefined,
-    vehicleModel: data.vehicleModel,
-    color: data.color,
-    variant: data.variant,
-    interestLevel: data.interestLevel,
-    purchaseType: data.purchaseType,
-    exchangeDetails: data.exchangeDetails,
-    assignedExecutive: data.assignedExecutive,
-    remarks: data.remarks,
-  }
-});
+        // ✅ NEW FIELDS
+        enquiryDate: data.enquiryDate ? new Date(data.enquiryDate) : undefined,
+        vehicleModel: data.vehicleModel,
+        color: data.color,
+        variant: data.variant,
+        interestLevel: data.interestLevel,
+        purchaseType: data.purchaseType,
+        exchangeDetails: data.exchangeDetails,
+        assignedExecutive: data.assignedExecutive,
+        remarks: data.remarks,
+      }
+    });
+
+    if (created.misCustomerId) {
+      const linkRes = await this.anandaMisService.linkCustomer(created.misCustomerId, created.custId);
+      if (linkRes?.ok && linkRes.customer_id && linkRes.customer_id !== created.misCustomerId) {
+        const canonicalId = String(linkRes.customer_id).trim();
+        const conflict = await this.prisma.customer.findFirst({
+          where: { misCustomerId: canonicalId, id: { not: created.id } },
+        });
+        if (!conflict) {
+          created = await this.prisma.customer.update({
+            where: { id: created.id },
+            data: { misCustomerId: canonicalId },
+          });
+        }
+      }
+    }
+
+    return created;
   }
 
   async findAll() {
@@ -101,11 +152,18 @@ export class CustomerService {
    const updateData: {
   name?: string;
   contactNo?: string;
+  alternateMobile?: string;
   address?: string;
   location?: string;
   pincode?: string;
   status?: string;
   branch?: string;
+  misCustomerId?: string;
+  leadNo?: string;
+  customerType?: string;
+  purpose?: string;
+  visitId?: number;
+  visitedAt?: string;
 
   enquiryDate?: Date | null;
   vehicleModel?: string;
@@ -123,11 +181,32 @@ export class CustomerService {
     if (contactNo !== undefined)
       updateData.contactNo = contactNo;
 
+    if (data.alternateMobile !== undefined)
+      updateData.alternateMobile = data.alternateMobile;
+
     if (name)
       updateData.name = name;
 
     if (data.status !== undefined)
       updateData.status = data.status;
+
+    if (data.misCustomerId !== undefined)
+      updateData.misCustomerId = data.misCustomerId;
+
+    if (data.leadNo !== undefined)
+      updateData.leadNo = data.leadNo;
+
+    if (data.customerType !== undefined)
+      updateData.customerType = data.customerType;
+
+    if (data.purpose !== undefined)
+      updateData.purpose = data.purpose;
+
+    if (data.visitId !== undefined)
+      updateData.visitId = data.visitId;
+
+    if (data.visitedAt !== undefined)
+      updateData.visitedAt = data.visitedAt;
 
     if (data.enquiryDate !== undefined)
       updateData.enquiryDate = data.enquiryDate

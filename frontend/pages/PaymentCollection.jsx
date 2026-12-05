@@ -72,11 +72,20 @@ const PaymentCollection = ({ user }) => {
   const [newCustomerData, setNewCustomerData] = useState({
     name: "",
     contactNo: "",
+    alternateMobile: "",
     address: "",
     pincode: "",
     location: "",
     status: "Walk in Customer",
+    misCustomerId: "",
+    leadNo: "",
+    customerType: "",
+    purpose: "",
+    visitId: null,
+    visitedAt: "",
+    assignedExecutive: "",
   });
+  const [misLookupLoading, setMisLookupLoading] = useState(false);
   const [salesInvoiceInfo, setSalesInvoiceInfo] = useState(null);
   const [isPineLabsModalOpen, setIsPineLabsModalOpen] = useState(false);
   const [pineLabsTxnId, setPineLabsTxnId] = useState(null);
@@ -527,9 +536,18 @@ useEffect(() => {
       setNewCustomerData({
         name: "",
         contactNo: "",
+        alternateMobile: "",
         address: "",
         pincode: "",
+        location: "",
         status: "Walk in Customer",
+        misCustomerId: "",
+        leadNo: "",
+        customerType: "",
+        purpose: "",
+        visitId: null,
+        visitedAt: "",
+        assignedExecutive: "",
       });
       setPineLabsTxnId(null);
       fetchPayments(1);
@@ -633,6 +651,8 @@ useEffect(() => {
       return (
         customer.name.toLowerCase().includes(term) ||
         (customer.contactNo && customer.contactNo.includes(searchTerm)) ||
+        (customer.misCustomerId && customer.misCustomerId.toLowerCase().includes(term)) ||
+        (customer.leadNo && customer.leadNo.toLowerCase().includes(term)) ||
         (customer.searchVRegNos && customer.searchVRegNos.some(v => v.includes(term))) ||
         (customer.searchJcNos && customer.searchJcNos.some(jc => jc.includes(term)))
       );
@@ -1212,6 +1232,11 @@ serviceJobCardApi.getAll(customer.contactNo).then((results) => {
         <div className="flex justify-between items-center">
           <div className="font-medium">{customer.name}</div>
           <div className="flex gap-1">
+            {customer.misCustomerId && (
+              <span className="text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-mono font-bold">
+                {customer.misCustomerId}
+              </span>
+            )}
             {(customer.isInvoice || customer.hasInvoice) && (
               <span className="text-[10px] bg-blue-100 text-blue-600 px-2 py-0.5 rounded-full font-bold uppercase">
                 Invoice
@@ -1266,27 +1291,70 @@ serviceJobCardApi.getAll(customer.contactNo).then((results) => {
                     </div>
                     <div>
                       <label className="text-sm text-brand-text-secondary">
-                        Mobile Number *
+                        Mobile Number * {misLookupLoading && <span className="text-xs text-blue-600 ml-2">(Checking Ananda MIS...)</span>}
                       </label>
                       <input
                         type="text"
                         value={newCustomerData.contactNo}
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const numericValue = e.target.value.replace(/\D/g, "");
                           if (numericValue.length > 10) {
                             toast.error("Mobile number cannot exceed 10 digits");
                             return;
                           }
-                          setNewCustomerData({
-                            ...newCustomerData,
+                          setNewCustomerData((prev) => ({
+                            ...prev,
                             contactNo: numericValue,
-                          });
+                          }));
+                          if (numericValue.length === 10) {
+                            setMisLookupLoading(true);
+                            const res = await customerApi.lookupAnandaMis(numericValue);
+                            setMisLookupLoading(false);
+                            if (res?.ok && res?.found && res?.customer) {
+                              const mis = res.customer;
+                              setNewCustomerData((prev) => ({
+                                ...prev,
+                                name: mis.name || prev.name,
+                                contactNo: mis.mobile || numericValue,
+                                alternateMobile: mis.alternate_mobile || "",
+                                location: mis.area || prev.location,
+                                address: prev.address || mis.area || "",
+                                pincode: mis.pincode || prev.pincode,
+                                misCustomerId: mis.customer_id || "",
+                                leadNo: mis.lead_no || "",
+                                customerType: mis.customer_type || "",
+                                purpose: mis.purpose || "",
+                                visitId: mis.visit_id ?? null,
+                                visitedAt: mis.visited_at || "",
+                                assignedExecutive: mis.sales_consultant || "",
+                              }));
+                              const matchedModel = mis.model
+                                ? vehicleModels.find((m) =>
+                                    m.model.toLowerCase().includes(mis.model.toLowerCase()) ||
+                                    mis.model.toLowerCase().includes(m.model.toLowerCase())
+                                  )
+                                : null;
+                              setFormData((prev) => ({
+                                ...prev,
+                                vehicleModelId: matchedModel ? matchedModel.id.toString() : prev.vehicleModelId,
+                                refNo: mis.customer_id || prev.refNo,
+                                remarks: mis.lead_no && prev.paymentType === "booking" ? mis.lead_no : prev.remarks,
+                              }));
+                              toast.success(`Ananda MIS customer found: ${mis.customer_id}`);
+                            }
+                          }
                         }}
                         className="w-full bg-white border border-brand-border text-brand-text-primary rounded-lg p-2 focus:ring-brand-accent focus:border-brand-accent"
                         placeholder="Enter 10 digit mobile number"
                         maxLength="10"
                         required
                       />
+                      {newCustomerData.misCustomerId && (
+                        <div className="mt-1 text-xs font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2 py-1">
+                          Ananda MIS ID: <strong>{newCustomerData.misCustomerId}</strong>
+                          {newCustomerData.leadNo ? ` | Lead: ${newCustomerData.leadNo}` : ""}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="space-y-4">
@@ -1401,9 +1469,19 @@ serviceJobCardApi.getAll(customer.contactNo).then((results) => {
                         <label className="text-sm text-brand-text-secondary">
                           CustId
                         </label>
-                        <div className="mt-1 p-2 bg-brand-hover rounded-md text-brand-text-primary">
-                          {loadedCustomer.custId}
+                        <div className="mt-1 p-2 bg-brand-hover rounded-md text-brand-text-primary flex items-center justify-between gap-2">
+                          <span>{loadedCustomer.custId}</span>
+                          {loadedCustomer.misCustomerId && (
+                            <span className="text-xs font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded border border-emerald-200 font-semibold">
+                              MIS: {loadedCustomer.misCustomerId}
+                            </span>
+                          )}
                         </div>
+                        {loadedCustomer.leadNo && (
+                          <div className="mt-1 text-xs text-blue-700 font-mono">
+                            Lead No: {loadedCustomer.leadNo}
+                          </div>
+                        )}
                       </div>
                       <div>
                         <label className="text-sm text-brand-text-secondary">
@@ -1469,7 +1547,14 @@ serviceJobCardApi.getAll(customer.contactNo).then((results) => {
                         {permissions?.payment_collection?.sales?.add && (
                           <button
                             onClick={() => {
-                              setFormData(prev => ({ ...prev, date: getLocalDate() }));
+                              setFormData(prev => ({
+                                ...prev,
+                                date: getLocalDate(),
+                                refNo: loadedCustomer?.misCustomerId || prev.refNo,
+                                remarks: (prev.paymentType === 'booking' && loadedCustomer?.leadNo && !prev.remarks)
+                                  ? loadedCustomer.leadNo
+                                  : prev.remarks,
+                              }));
                               setIsPaymentModalOpen(true);
                             }}
                             className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded-lg"

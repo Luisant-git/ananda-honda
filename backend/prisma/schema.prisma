@@ -24,12 +24,19 @@ model Branch {
 model Customer {
   id        Int     @id @default(autoincrement())
   custId    String  @unique
+  misCustomerId String? @unique
+  leadNo    String?
   name      String
   contactNo String
+  alternateMobile String?
   address   String
   location  String?
   pincode   String?
   status    String
+  customerType String?
+  purpose   String?
+  visitId   Int?
+  visitedAt String?
 
   enquiryDate       DateTime?
   vehicleModel      String? // crm vehicle model
@@ -442,4 +449,15 @@ model PaymentTransaction {
   user User? @relation(fields: [createdBy], references: [id])
   brand String @default("BIGWINGS")
   branchCode String?
+}
+
+model MisSyncState {
+  id        Int       @id @default(autoincrement())
+  division  String    @unique
+  nextSince String?
+  lastRunAt DateTime?
+  lastCount Int       @default(0)
+  lastError String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 }

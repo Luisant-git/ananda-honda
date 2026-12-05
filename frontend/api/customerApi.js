@@ -100,4 +100,32 @@ getByPhoneNumber: async (phoneNo) => {
 
     return response.json();
   },
+
+  lookupAnandaMis: async (mobile) => {
+    try {
+      const response = await fetch(
+        `${config.API_BASE_URL}/ananda-mis/customer?mobile=${encodeURIComponent(mobile)}`,
+        { credentials: 'include' }
+      );
+      if (!response.ok) return { ok: false, found: false };
+      return response.json();
+    } catch {
+      return { ok: false, found: false };
+    }
+  },
+
+  syncAnandaMis: async () => {
+    const response = await fetch(`${config.API_BASE_URL}/ananda-mis/sync`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    return response.json();
+  },
+
+  getAnandaMisStatus: async () => {
+    const response = await fetch(`${config.API_BASE_URL}/ananda-mis/status`, {
+      credentials: 'include',
+    });
+    return response.json();
+  },
 };

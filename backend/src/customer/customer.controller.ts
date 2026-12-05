@@ -11,6 +11,14 @@ type CustomerRequestDto = {
   location?: string;
   status?: string;
   branch?: string;
+  pincode?: string;
+  misCustomerId?: string;
+  leadNo?: string;
+  alternateMobile?: string;
+  customerType?: string;
+  purpose?: string;
+  visitId?: number;
+  visitedAt?: string;
 
   enquiryDate?: string;
   vehicleModel?: string;

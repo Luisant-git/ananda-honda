@@ -119,6 +119,8 @@ export class PaymentCollectionService {
           { customer: { name: { contains: term, mode: 'insensitive' } } },
           { customer: { contactNo: { contains: term, mode: 'insensitive' } } },
           { customer: { custId: { contains: term, mode: 'insensitive' } } },
+          { customer: { misCustomerId: { contains: term, mode: 'insensitive' } } },
+          { customer: { leadNo: { contains: term, mode: 'insensitive' } } },
           { customer: { assignedExecutive: { contains: term, mode: 'insensitive' } } },
           { vehicleModel: { model: { contains: term, mode: 'insensitive' } } },
           { refNo: { contains: term, mode: 'insensitive' } },
@@ -153,9 +155,44 @@ export class PaymentCollectionService {
 
     const { pineLabsTxnId, ...cleanData } = data as any;
 
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: Number(cleanData.customerId) },
+    });
+
+    let effectiveRefNo = (cleanData.refNo || '').trim();
+    let effectiveRemarks = (cleanData.remarks || '').trim();
+
+    if (customer?.misCustomerId) {
+      if (!effectiveRefNo) {
+        effectiveRefNo = customer.misCustomerId;
+      } else if (!effectiveRefNo.includes(customer.misCustomerId)) {
+        effectiveRefNo = `${customer.misCustomerId} / ${effectiveRefNo}`;
+      }
+    }
+
+    let isBookingReceipt = (cleanData.paymentType || 'booking').toLowerCase() === 'booking';
+    if (data.typeOfCollectionId) {
+      const col = await this.prisma.typeOfCollection.findUnique({
+        where: { id: Number(data.typeOfCollectionId) },
+      });
+      if (col?.typeOfCollect) {
+        isBookingReceipt = col.typeOfCollect.toLowerCase().includes('booking');
+      }
+    }
+
+    if (isBookingReceipt && customer?.leadNo) {
+      if (!effectiveRemarks) {
+        effectiveRemarks = customer.leadNo;
+      } else if (!effectiveRemarks.includes(customer.leadNo)) {
+        effectiveRemarks = `${customer.leadNo} - ${effectiveRemarks}`;
+      }
+    }
+
     const savedPayment = await this.prisma.paymentCollection.create({
       data: {
         ...cleanData,
+        refNo: effectiveRefNo || cleanData.refNo || null,
+        remarks: effectiveRemarks || cleanData.remarks || null,
         date: new Date(cleanData.date),
         receiptNo,
         paymentType: cleanData.paymentType || 'booking',

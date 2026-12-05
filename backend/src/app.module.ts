@@ -32,6 +32,7 @@ import { PineLabsConfigModule } from './pine-labs-config/pine-labs-config.module
 import { FeedbackNotificationModule } from './feedback-notification/feedback-notification.module';
 import { BrandMiddleware } from './common/brand.middleware';
 import { ClsModule } from 'nestjs-cls';
+import { AnandaMisModule } from './ananda-mis/ananda-mis.module';
 import { BranchModule } from './branch/branch.module';
 
 @Module({
@@ -92,6 +93,7 @@ import { BranchModule } from './branch/branch.module';
     PineLabsModule, 
     PineLabsConfigModule,
     FeedbackNotificationModule,
+    AnandaMisModule,
     BranchModule
   ],
   controllers: [AppController],

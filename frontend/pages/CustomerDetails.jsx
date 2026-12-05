@@ -135,7 +135,14 @@ const CustomerDetails = ({ user, defaultStatus = "", title = "Customer Details" 
     expectedServiceDate: "",
     pickupDropFlag: false,
     branchId: "",
+    misCustomerId: "",
+    leadNo: "",
+    purpose: "",
+    visitId: null,
+    visitedAt: "",
   });
+  const [misFoundCustomer, setMisFoundCustomer] = useState(null);
+  const [isSyncingMis, setIsSyncingMis] = useState(false);
   
   const [isCheckingCustomer, setIsCheckingCustomer] = useState(false);
   const [foundCustomer, setFoundCustomer] = useState(null);
@@ -330,6 +337,76 @@ const fetchPermissions = async () => {
     }
   };
 
+  const checkCustomerInAnandaMis = async (mobileNumber) => {
+    if (!mobileNumber || mobileNumber.length !== 10) return false;
+    try {
+      const result = await customerApi.lookupAnandaMis(mobileNumber);
+      if (result?.ok && result?.found && result?.customer) {
+        const mis = result.customer;
+        setMisFoundCustomer(mis);
+
+        const rawArea = mis.area || "";
+        const rawPincode = mis.pincode || "";
+        const rawModelName = mis.model || "";
+        const rawExec = mis.sales_consultant || "";
+
+        const modelId = findLookupId(lookupData.models, rawModelName);
+        const matchedExecutiveName = findExecutiveName(rawExec);
+
+        setPendingBigWingData(prev => ({
+          ...prev,
+          executiveName: rawExec || prev.executiveName,
+          modelId: modelId || prev.modelId,
+        }));
+
+        setFormData(prev => ({
+          ...prev,
+          firstName: mis.name || prev.firstName,
+          lastName: "",
+          mobile: mis.mobile || mobileNumber,
+          altMobile: mis.alternate_mobile || prev.altMobile,
+          location: rawArea || prev.location,
+          address: prev.address || rawArea,
+          pincode: rawPincode || prev.pincode,
+          modelId: modelId || prev.modelId,
+          executiveName: matchedExecutiveName || rawExec || prev.executiveName,
+          customerType: mis.customer_type || prev.customerType,
+          misCustomerId: mis.customer_id || "",
+          leadNo: mis.lead_no || "",
+          purpose: mis.purpose || "",
+          visitId: mis.visit_id ?? null,
+          visitedAt: mis.visited_at || "",
+        }));
+
+        toast.success(`Loaded from Ananda MIS (${mis.customer_id})`);
+        return true;
+      }
+      setMisFoundCustomer(null);
+      return false;
+    } catch (err) {
+      console.error("Ananda MIS lookup failed:", err);
+      setMisFoundCustomer(null);
+      return false;
+    }
+  };
+
+  const handleSyncMis = async () => {
+    setIsSyncingMis(true);
+    try {
+      const res = await customerApi.syncAnandaMis();
+      if (res?.ok) {
+        toast.success(`MIS Sync complete: ${res.created || 0} created, ${res.updated || 0} updated`);
+        await fetchCustomers();
+      } else {
+        toast.error(res?.error || "MIS sync failed");
+      }
+    } catch (err) {
+      toast.error("Error syncing Ananda MIS");
+    } finally {
+      setIsSyncingMis(false);
+    }
+  };
+
   const checkCustomerInBigWing = async (mobileNumber) => {
   if (!mobileNumber || mobileNumber.length !== 10) {
     return null;
@@ -479,6 +556,7 @@ const fetchPermissions = async () => {
     });
     setFoundCustomer(null);
     setShowBigWingData(false);
+    setMisFoundCustomer(null);
   };
 
   const handleMobileNumberChange = async (value) => {
@@ -493,7 +571,10 @@ const fetchPermissions = async () => {
       const localExists = await checkLocalCustomerExists(numericValue);
       
       if (!localExists) {
-        await checkCustomerInBigWing(numericValue);
+        const foundInMis = await checkCustomerInAnandaMis(numericValue);
+        if (!foundInMis) {
+          await checkCustomerInBigWing(numericValue);
+        }
       }
       
       setIsCheckingCustomer(false);
@@ -597,11 +678,17 @@ const fetchPermissions = async () => {
         lastName: lName,
         mobile: formData.mobile,
         altMobile: formData.altMobile,
+        alternateMobile: formData.altMobile || undefined,
         email: formData.email,
         location: formData.location,
         pincode: formData.pincode,
         address: formData.address,
         customerType: formData.customerType,
+        misCustomerId: formData.misCustomerId || undefined,
+        leadNo: formData.leadNo || undefined,
+        purpose: formData.purpose || undefined,
+        visitId: formData.visitId ?? undefined,
+        visitedAt: formData.visitedAt || undefined,
         dob: formData.dob,
         anniversary: formData.anniversary,
         occupation: formData.occupation,
@@ -698,6 +785,11 @@ const fetchPermissions = async () => {
       typeOfService: "",
       expectedServiceDate: "",
       pickupDropFlag: false,
+      misCustomerId: "",
+      leadNo: "",
+      purpose: "",
+      visitId: null,
+      visitedAt: "",
     });
     setSelectedModel("");
   };
@@ -754,6 +846,11 @@ const fetchPermissions = async () => {
       typeOfService: "",
       expectedServiceDate: "",
       pickupDropFlag: false,
+      misCustomerId: customer.misCustomerId || "",
+      leadNo: customer.leadNo || "",
+      purpose: customer.purpose || "",
+      visitId: customer.visitId ?? null,
+      visitedAt: customer.visitedAt || "",
     });
     
     if (model) setSelectedModel(String(model.id));
@@ -813,6 +910,8 @@ const fetchPermissions = async () => {
     return filteredCustomers.map((customer, index) => ({
       "S.No": index + 1,
       "Customer ID": customer.custId || "N/A",
+      "MIS ID": customer.misCustomerId || "N/A",
+      "Lead No": customer.leadNo || "N/A",
       "Customer Name": customer.name || "N/A",
       "Contact No": customer.contactNo || "N/A",
       "Status": customer.status || "N/A",
@@ -941,6 +1040,15 @@ const fetchPermissions = async () => {
   const columns = [
     { header: "SNo", accessor: "sNo" },
     { header: "CustId", accessor: "custId" },
+    {
+      header: "MIS ID",
+      accessor: "misCustomerId",
+      render: (val) => val ? (
+        <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-xs font-semibold border border-blue-200">
+          {val}
+        </span>
+      ) : '-'
+    },
     { header: "Name", accessor: "name" },
     { header: "Contact No", accessor: "contactNo" },
     { 
@@ -1075,6 +1183,13 @@ const fetchPermissions = async () => {
               Clear All Data
             </button>
           )}
+          <button
+            onClick={handleSyncMis}
+            disabled={isSyncingMis}
+            className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold py-2 px-4 rounded-lg text-sm h-[38px] flex items-center gap-2"
+          >
+            {isSyncingMis ? "Syncing MIS..." : "Sync Ananda MIS"}
+          </button>
           <button
             onClick={downloadExcel}
             className="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg text-sm h-[38px] flex items-center"
@@ -1217,6 +1332,30 @@ const fetchPermissions = async () => {
         maxHeight="max-h-[90vh]"
       >
         <form onSubmit={handleSubmit} className="space-y-6 px-2">
+          {misFoundCustomer && (
+            <div className="mb-4 p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
+              <div className="flex items-center gap-3">
+                <UserCheck size={20} className="text-emerald-600" />
+                <div>
+                  <h4 className="font-semibold text-emerald-800">
+                    Customer Found in Ananda MIS ({misFoundCustomer.customer_id})
+                  </h4>
+                  <p className="text-sm text-emerald-700">
+                    {misFoundCustomer.name} - {misFoundCustomer.mobile}
+                    {misFoundCustomer.lead_no ? ` • Lead No: ${misFoundCustomer.lead_no}` : ""}
+                  </p>
+                  {misFoundCustomer.sales_consultant && (
+                    <p className="text-xs text-emerald-700 mt-1">
+                      Sales Consultant: {misFoundCustomer.sales_consultant}
+                      {misFoundCustomer.customer_type ? ` • Type: ${misFoundCustomer.customer_type}` : ""}
+                      {misFoundCustomer.purpose ? ` • Purpose: ${misFoundCustomer.purpose}` : ""}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {showBigWingData && foundCustomer && (
             <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg">
               <div className="flex items-center gap-3">
@@ -1536,6 +1675,14 @@ const fetchPermissions = async () => {
       >
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border-b border-gray-200 pb-4">
+            <div>
+              <p className="text-xs text-gray-500 uppercase font-bold">MIS Customer ID</p>
+              <p className="text-blue-700 font-mono font-semibold">{detailedCustomer?.misCustomerId || 'N/A'}</p>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500 uppercase font-bold">MIS Lead No</p>
+              <p className="text-gray-800 font-mono font-medium">{detailedCustomer?.leadNo || 'N/A'}</p>
+            </div>
             <div>
               <p className="text-xs text-gray-500 uppercase font-bold">Contact No</p>
               <p className="text-gray-800 font-medium">{detailedCustomer?.contactNo}</p>

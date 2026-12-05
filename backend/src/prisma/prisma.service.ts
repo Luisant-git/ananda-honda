@@ -21,7 +21,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           const modelName = prop;
           
           // Skip global tables
-          if (['menuPermission', 'branch'].includes(modelName)) {
+          if (['menuPermission', 'branch', 'misSyncState'].includes(modelName)) {
             return target[prop];
           }
 
