@@ -1210,7 +1210,7 @@ serviceJobCardApi.getAll(customer.contactNo).then((results) => {
                         fetchPayments(1, null, val);
                       }}
                       onFocus={() => setShowDropdown(true)}
-                      placeholder="Search by name,contact no , Job Card No and Vehicle Reg No"
+                      placeholder="Search by name, mobile, MIS ID (BW-CUST...), Job Card No or Vehicle Reg No"
                       className="w-full bg-white border border-brand-border text-brand-text-primary rounded-lg p-2 focus:ring-brand-accent focus:border-brand-accent"
                     />
                     {showDropdown && (
@@ -1229,9 +1229,9 @@ serviceJobCardApi.getAll(customer.contactNo).then((results) => {
         onClick={() => handleCustomerSelect(customer)}
         className="p-2 hover:bg-brand-hover cursor-pointer border-b border-brand-border last:border-b-0"
       >
-        <div className="flex justify-between items-center">
+        <div className="flex justify-between items-center gap-2 flex-wrap">
           <div className="font-medium">{customer.name}</div>
-          <div className="flex gap-1">
+          <div className="flex flex-wrap gap-1">
             {customer.misCustomerId && (
               <span className="text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-mono font-bold">
                 {customer.misCustomerId}
@@ -1469,7 +1469,7 @@ serviceJobCardApi.getAll(customer.contactNo).then((results) => {
                         <label className="text-sm text-brand-text-secondary">
                           CustId
                         </label>
-                        <div className="mt-1 p-2 bg-brand-hover rounded-md text-brand-text-primary flex items-center justify-between gap-2">
+                        <div className="mt-1 p-2 bg-brand-hover rounded-md text-brand-text-primary flex flex-wrap items-center justify-between gap-2">
                           <span>{loadedCustomer.custId}</span>
                           {loadedCustomer.misCustomerId && (
                             <span className="text-xs font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded border border-emerald-200 font-semibold">

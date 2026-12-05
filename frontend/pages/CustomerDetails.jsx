@@ -1044,7 +1044,7 @@ const fetchPermissions = async () => {
       header: "MIS ID",
       accessor: "misCustomerId",
       render: (val) => val ? (
-        <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-xs font-semibold border border-blue-200">
+        <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-xs font-semibold border border-blue-200">
           {val}
         </span>
       ) : '-'
@@ -1161,15 +1161,15 @@ const fetchPermissions = async () => {
       })
       .map((c) => ({
         value: c.custId,
-        label: `${c.name} - ${c.contactNo}`,
+        label: `${c.name} - ${c.contactNo}${c.misCustomerId ? ` (${c.misCustomerId})` : ''}`,
       }));
   }, [customers, defaultStatus, filters.location]);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h1 className="text-2xl font-bold text-gray-800">{title}</h1>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+        <h1 className="text-2xl font-bold text-gray-800 whitespace-nowrap">{title}</h1>
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:justify-end">
           <DateFilterButtons 
             setFromDate={(date) => setFilters(prev => ({ ...prev, fromDate: date }))}
             setToDate={(date) => setFilters(prev => ({ ...prev, toDate: date }))}
@@ -1178,7 +1178,7 @@ const fetchPermissions = async () => {
           {(user?.username === 'ROOT' && user?.role === 'SUPER_ADMIN') && (
             <button
               onClick={() => setIsClearModalOpen(true)}
-              className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded-lg text-sm h-[38px] flex items-center"
+              className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-3 sm:px-4 rounded-lg text-sm h-[38px] flex items-center whitespace-nowrap"
             >
               Clear All Data
             </button>
@@ -1186,25 +1186,25 @@ const fetchPermissions = async () => {
           <button
             onClick={handleSyncMis}
             disabled={isSyncingMis}
-            className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold py-2 px-4 rounded-lg text-sm h-[38px] flex items-center gap-2"
+            className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold py-2 px-3 sm:px-4 rounded-lg text-sm h-[38px] flex items-center gap-2 whitespace-nowrap"
           >
             {isSyncingMis ? "Syncing MIS..." : "Sync Ananda MIS"}
           </button>
           <button
             onClick={downloadExcel}
-            className="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg text-sm h-[38px] flex items-center"
+            className="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-3 sm:px-4 rounded-lg text-sm h-[38px] flex items-center whitespace-nowrap"
           >
             Export Excel
           </button>
           <button
             onClick={downloadCSV}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg text-sm h-[38px] flex items-center"
+            className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-3 sm:px-4 rounded-lg text-sm h-[38px] flex items-center whitespace-nowrap"
           >
             Export CSV
           </button>
           <button
             onClick={downloadXML}
-            className="bg-orange-600 hover:bg-orange-700 text-white font-bold py-2 px-6 rounded-lg text-sm h-[38px] flex items-center"
+            className="bg-orange-600 hover:bg-orange-700 text-white font-bold py-2 px-3 sm:px-4 rounded-lg text-sm h-[38px] flex items-center whitespace-nowrap"
           >
             Export XML
           </button>
@@ -1674,7 +1674,7 @@ const fetchPermissions = async () => {
         maxWidth="max-w-5xl"
       >
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border-b border-gray-200 pb-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 border-b border-gray-200 pb-4">
             <div>
               <p className="text-xs text-gray-500 uppercase font-bold">MIS Customer ID</p>
               <p className="text-blue-700 font-mono font-semibold">{detailedCustomer?.misCustomerId || 'N/A'}</p>
